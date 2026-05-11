@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>GlowMart Admin</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-gray-100 p-6">
+
+<h1 class="text-4xl font-bold mb-10">
+  GlowMart Admin Panel
+</h1>
+
+<div class="grid md:grid-cols-4 gap-6 mb-10">
+
+  <div class="bg-white p-6 rounded-3xl shadow">
+    <h2 class="text-gray-500">Total Orders</h2>
+    <p id="totalOrders" class="text-4xl font-bold mt-3">0</p>
+  </div>
+
+  <div class="bg-white p-6 rounded-3xl shadow">
+    <h2 class="text-gray-500">Revenue</h2>
+    <p id="totalRevenue" class="text-4xl font-bold mt-3">PKR 0</p>
+  </div>
+
+</div>
+
+<div class="bg-white p-6 rounded-3xl shadow mb-10">
+
+  <h2 class="text-3xl font-bold mb-6">
+    Add Product
+  </h2>
+
+  <div class="grid md:grid-cols-2 gap-4">
+
+    <input id="productName" placeholder="Product Name"
+    class="border p-4 rounded-2xl">
+
+    <input id="productPrice" placeholder="Price"
+    class="border p-4 rounded-2xl">
+
+    <input id="productCategory" placeholder="Category"
+    class="border p-4 rounded-2xl">
+
+    <input id="productImage" placeholder="Image URL"
+    class="border p-4 rounded-2xl">
+
+  </div>
+
+  <textarea
+  id="productDescription"
+  placeholder="Description"
+  class="border p-4 rounded-2xl w-full mt-4 h-40"></textarea>
+
+  <button
+  onclick="addProduct()"
+  class="mt-5 bg-pink-500 text-white px-8 py-4 rounded-2xl">
+    Add Product
+  </button>
+
+</div>
+
+<h2 class="text-3xl font-bold mb-6">
+Products
+</h2>
+
+<div id="productsList"
+class="grid md:grid-cols-3 gap-6"></div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  deleteDoc,
+  doc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+
+  apiKey: "AIzaSyB0zd2U5UVstnjnJMft0E5I6OzgqZyoir8",
+  authDomain: "glowmart-ba239.firebaseapp.com",
+  projectId: "glowmart-ba239",
+  storageBucket: "glowmart-ba239.firebasestorage.app",
+  messagingSenderId: "1078473366603",
+  appId: "1:1078473366603:web:25ebbd804826a10f23c1ce"
+
+};
+
+const app = initializeApp(firebaseConfig);
+
+const db = getFirestore(app);
+
+async function loadDashboard(){
+
+  const snap = await getDocs(collection(db,'orders'));
+
+  document.getElementById('totalOrders').innerText =
+  snap.size;
+
+}
+
+window.addProduct = async function(){
+
+  const name = document.getElementById('productName').value;
+  const price = document.getElementById('productPrice').value;
+  const category = document.getElementById('productCategory').value;
+  const image = document.getElementById('productImage').value;
+  const description = document.getElementById('productDescription').value;
+
+  await addDoc(collection(db,'products'), {
+
+    name,
+    price,
+    category,
+    image,
+    description,
+    createdAt: new Date().toISOString()
+
+  });
+
+alert('Product Added');
+
+document.getElementById('productName').value = '';
+document.getElementById('productPrice').value = '';
+document.getElementById('productCategory').value = '';
+document.getElementById('productImage').value = '';
+document.getElementById('productDescription').value = '';
+
+loadProducts();
+loadDashboard();
+loadOrders();
+}
+
+async function loadProducts(){
+
+  const container = document.getElementById('productsList');
+
+  container.innerHTML = '';
+
+  const snap = await getDocs(collection(db,'products'));
+
+  snap.forEach(docu=>{
+
+    const data = docu.data();
+
+    container.innerHTML += `
+
+    <div class="bg-white rounded-3xl overflow-hidden shadow">
+
+      <img src="${data.image}" class="w-full h-64 object-cover">
+
+      <div class="p-5">
+
+        <h3 class="text-2xl font-bold">${data.name}</h3>
+
+        <p class="text-pink-500 mt-2 font-bold">
+        ${data.price}
+        </p>
+
+        <button onclick="deleteProduct('${docu.id}')"
+        class="mt-5 bg-red-500 text-white px-5 py-3 rounded-xl">
+        Delete
+        </button>
+
+      </div>
+
+    </div>
+
+    `;
+
+  });
+
+}
+
+window.deleteProduct = async function(id){
+
+  await deleteDoc(doc(db,'products',id));
+
+  loadProducts();
+
+}
+
+loadDashboard();
+loadProducts();
+loadOrders();
+
+
+
+async function loadOrders(){
+
+  const snap = await getDocs(collection(db,'orders'));
+
+  let revenue = 0;
+
+  snap.forEach(docu=>{
+
+    const data = docu.data();
+
+    if(data.products){
+
+      data.products.forEach(item=>{
+
+        const price = parseInt(
+          item.price.replace(/[^0-9]/g,'')
+        ) || 0;
+
+        revenue += price;
+
+      });
+
+    }
+
+  });
+
+  document.getElementById('totalRevenue').innerText =
+  'PKR ' + revenue;
+
+}
+
+</script>
+
+
+
+</body>
+</html>
