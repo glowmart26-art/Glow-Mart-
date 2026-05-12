@@ -34,6 +34,10 @@
           ❤️
         </button>
 
+        <button onclick="openOrders()" class="hover:scale-110 transition">
+          📦
+        </button>
+
 <button
   onclick="googleLogin()"
   id="loginBtn"
@@ -411,12 +415,37 @@ class="bg-red-500 hover:bg-red-600 text-white px-6 rounded-2xl text-2xl">
       <button
         onclick="placeOrder()"
         class="mt-6 bg-green-500 hover:bg-green-600 text-white py-4 rounded-2xl w-full text-lg font-semibold transition">
-        Place Order On WhatsApp
+        Place Order
       </button>
 
     </div>
 
   </div>
+
+</div>
+
+
+<!-- Orders Modal -->
+<div id="ordersModal"
+class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+
+<div class="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6">
+
+<div class="flex justify-between items-center mb-6">
+
+<h2 class="text-3xl font-bold">
+My Orders
+</h2>
+
+<button onclick="closeOrders()" class="text-4xl">
+×
+</button>
+
+</div>
+
+<div id="ordersContainer" class="space-y-4"></div>
+
+</div>
 
 </div>
 
@@ -827,31 +856,17 @@ function renderCart(){
 
 async function placeOrder(){
 
-  const name =
-    document.getElementById('customerName').value;
-
-  const phone =
-    document.getElementById('customerPhone').value;
-
-  const province =
-    document.getElementById('customerProvince').value;
-
-  const city =
-    document.getElementById('customerCity').value;
-
-  const street =
-    document.getElementById('customerStreet').value;
-
-  const area =
-    document.getElementById('customerArea').value;
-
-  const address =
-    document.getElementById('customerAddress').value;
+  const name = document.getElementById('customerName').value;
+  const phone = document.getElementById('customerPhone').value;
+  const province = document.getElementById('customerProvince').value;
+  const city = document.getElementById('customerCity').value;
+  const street = document.getElementById('customerStreet').value;
+  const area = document.getElementById('customerArea').value;
+  const address = document.getElementById('customerAddress').value;
 
   if(!name || !phone || !address || !city){
 
     alert('Please fill all details');
-
     return;
 
   }
@@ -859,77 +874,48 @@ async function placeOrder(){
   if(cart.length === 0){
 
     alert('Cart is empty');
-
     return;
 
   }
 
-  let message =
-    '🛒 GlowMart Order%0A%0A';
+  try{
 
-  message += `👤 Name: ${name}%0A`;
-  message += `📞 Phone: ${phone}%0A`;
-  message += `🏙 Province: ${province}%0A`;
-  message += `🌆 City: ${city}%0A`;
-  message += `🏠 Street: ${street}%0A`;
-  message += `📌 Area: ${area}%0A`;
-  message += `📍 Address: ${address}%0A`;
+    await setDoc(doc(db, 'orders', Date.now().toString()), {
 
-  if(currentLocation){
+      customerName: name,
+      phone: phone,
+      province: province,
+      city: city,
+      street: street,
+      area: area,
+      address: address,
+      location: currentLocation || '',
+      products: cart,
+      userId: currentUser ? currentUser.uid : 'guest',
+      status: 'Pending',
+      createdAt: new Date().toISOString()
 
-    message += `📌 Live Location: ${currentLocation}%0A`;
+    });
+
+    await saveUserData();
+
+    cart = [];
+
+    updateCartCount();
+
+    renderCart();
+
+    alert('✅ Order placed successfully');
+
+    closeCart();
+
+  }catch(error){
+
+    console.log(error);
+
+    alert('Order failed: ' + error.message);
 
   }
-
-  message += `%0A`;
-
-  message += 'Products:%0A%0A';
-
-  cart.forEach((item,index) => {
-
-    message += `${index + 1}. ${item.name}%0A`;
-    message += `Price: ${item.price}%0A`;
-    message += `Quantity: ${item.quantity}%0A`;
-    message += `Image: ${item.image}%0A%0A`;
-
-  });
-
-
-
-if(currentUser){
-
-  await setDoc(doc(db, 'orders', Date.now().toString()), {
-
-    customerName: name,
-
-    phone,
-
-    province,
-
-    city,
-
-    street,
-
-    area,
-
-    address,
-
-    location: currentLocation,
-
-    products: cart,
-
-    userId: currentUser.uid,
-
-    createdAt: new Date().toISOString()
-
-  });
-
-}
-
-  window.open(
-    `https://wa.me/923422531403?text=${message}`,
-    '_blank'
-  );
 
 }
 
@@ -1012,6 +998,108 @@ document.getElementById('mainProductImage')
 
 }
 
+
+
+function openOrders(){
+
+document.getElementById('ordersModal')
+.classList.remove('hidden');
+
+document.getElementById('ordersModal')
+.classList.add('flex');
+
+loadMyOrders();
+
+}
+
+function closeOrders(){
+
+document.getElementById('ordersModal')
+.classList.add('hidden');
+
+}
+
+async function loadMyOrders(){
+
+if(!currentUser){
+
+alert('Please login first');
+
+return;
+
+}
+
+const container =
+document.getElementById('ordersContainer');
+
+container.innerHTML = '<div class="text-center py-10">Loading...</div>';
+
+const snap = await getDocs(collection(db,'orders'));
+
+container.innerHTML = '';
+
+let found = false;
+
+snap.forEach(docu=>{
+
+const data = docu.data();
+
+if(data.userId === currentUser.uid){
+
+found = true;
+
+container.innerHTML += `
+
+<div class="bg-pink-50 rounded-3xl p-5">
+
+<div class="flex justify-between items-center">
+
+<h3 class="font-bold text-xl">
+${data.customerName}
+</h3>
+
+<span class="bg-yellow-400 text-black px-4 py-2 rounded-full text-sm">
+Pending
+</span>
+
+</div>
+
+<p class="mt-3 text-gray-600">
+${data.address}
+</p>
+
+<div class="mt-4 space-y-2">
+
+${data.products.map(item => `
+<div class="flex justify-between bg-white rounded-2xl p-3">
+<div>${item.name}</div>
+<div>${item.price}</div>
+</div>
+`).join('')}
+
+</div>
+
+</div>
+
+`;
+
+}
+
+});
+
+if(!found){
+
+container.innerHTML = `
+<div class="text-center py-20 text-gray-400 text-2xl">
+No Orders Yet
+</div>
+`;
+
+}
+
+}
+
+
 window.onload = async () => {
 
   await loadProductsFromFirebase();
@@ -1064,8 +1152,10 @@ window.setDoc = setDoc;
 window.getDoc = getDoc;
 window.getDocs = getDocs;
 window.collection = collection;
+window.getDocs = getDocs;
+window.collection = collection;
 
-let currentUser = null;
+window.window.currentUser = null;
 
 async function googleLogin(){
 
@@ -1157,7 +1247,7 @@ onAuthStateChanged(auth, async (user) => {
 
   if(user){
 
-    currentUser = user;
+    window.currentUser = user;
 
     document.getElementById('loginBtn').innerHTML =
       user.photoURL
@@ -1174,7 +1264,7 @@ onAuthStateChanged(auth, async (user) => {
 
   }else{
 
-    currentUser = null;
+    window.currentUser = null;
 
     document.getElementById('loginBtn').innerHTML = '👤';
 
