@@ -71,6 +71,15 @@ Products
 <div id="productsList"
 class="grid md:grid-cols-3 gap-6"></div>
 
+
+
+<h2 class="text-3xl font-bold mb-6 mt-14">
+Customer Orders
+</h2>
+
+<div id="ordersList" class="space-y-6"></div>
+
+
 <script type="module">
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -136,8 +145,79 @@ document.getElementById('productImage').value = '';
 document.getElementById('productDescription').value = '';
 
 loadProducts();
+
+
+async function loadOrdersList(){
+
+const container = document.getElementById('ordersList');
+
+container.innerHTML = '';
+
+const snap = await getDocs(collection(db,'orders'));
+
+snap.forEach(docu=>{
+
+const data = docu.data();
+
+container.innerHTML += `
+
+<div class="bg-white rounded-3xl p-6 shadow">
+
+<div class="flex justify-between items-center">
+
+<h3 class="text-2xl font-bold">
+${data.customerName}
+</h3>
+
+<span class="bg-yellow-400 px-4 py-2 rounded-full">
+Pending
+</span>
+
+</div>
+
+<div class="grid md:grid-cols-2 gap-4 mt-5">
+
+<div>
+<p><b>Phone:</b> ${data.phone}</p>
+<p><b>City:</b> ${data.city}</p>
+<p><b>Province:</b> ${data.province}</p>
+</div>
+
+<div>
+<p><b>Area:</b> ${data.area}</p>
+<p><b>Street:</b> ${data.street}</p>
+<p><b>Address:</b> ${data.address}</p>
+</div>
+
+</div>
+
+<div class="mt-5">
+
+<h4 class="font-bold mb-3 text-lg">
+Products
+</h4>
+
+${data.products.map(item => `
+<div class="flex justify-between bg-pink-50 p-4 rounded-2xl mb-2">
+<div>${item.name}</div>
+<div>${item.price}</div>
+</div>
+`).join('')}
+
+</div>
+
+</div>
+
+`;
+
+});
+
+}
+
+
 loadDashboard();
 loadOrders();
+loadOrdersList();
 }
 
 async function loadProducts(){
@@ -192,6 +272,7 @@ window.deleteProduct = async function(id){
 loadDashboard();
 loadProducts();
 loadOrders();
+loadOrdersList();
 
 
 
